@@ -147,3 +147,39 @@ func TestMetricsTokenPassesThrough(t *testing.T) {
 		t.Errorf("MetricsToken = %q, want %q", cfg.MetricsToken, "secret-token")
 	}
 }
+
+// A PORT that is not a usable TCP port should stop startup with an error
+// naming the variable, rather than failing later inside ListenAndServe.
+func TestLoadRejectsInvalidPort(t *testing.T) {
+	for _, port := range []string{"abc", "0", "-1", "65536", "80.5", "8080 "} {
+		t.Run(port, func(t *testing.T) {
+			setEnv(t, map[string]string{
+				"DATABASE_URL": "postgres://localhost/queuepilot",
+				"PORT":         port,
+			})
+
+			if _, err := Load(); err == nil {
+				t.Fatalf("Load() with PORT=%q: want an error, got nil", port)
+			}
+		})
+	}
+}
+
+func TestLoadAcceptsPortBoundaries(t *testing.T) {
+	for _, port := range []string{"1", "65535"} {
+		t.Run(port, func(t *testing.T) {
+			setEnv(t, map[string]string{
+				"DATABASE_URL": "postgres://localhost/queuepilot",
+				"PORT":         port,
+			})
+
+			cfg, err := Load()
+			if err != nil {
+				t.Fatalf("Load() with PORT=%q = %v, want no error", port, err)
+			}
+			if cfg.Port != port {
+				t.Errorf("Port = %q, want %q", cfg.Port, port)
+			}
+		})
+	}
+}

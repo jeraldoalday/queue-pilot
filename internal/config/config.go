@@ -5,6 +5,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"strconv"
 )
 
 type Config struct {
@@ -39,9 +40,18 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("config: DATABASE_URL is required")
 	}
 
+	// A mistyped PORT would otherwise surface only when ListenAndServe
+	// fails (or, worse, as a confusing address in the seed command's
+	// printed URLs), so reject it here with a message that names the
+	// variable.
+	port := getenv("PORT", "8080")
+	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
+		return Config{}, fmt.Errorf("config: PORT must be a number between 1 and 65535, got %q", port)
+	}
+
 	return Config{
 		Env:                 env,
-		Port:                getenv("PORT", "8080"),
+		Port:                port,
 		DatabaseURL:         dbURL,
 		SessionCookieSecure: env == "production",
 		TrustProxyHeaders:   getenv("TRUST_PROXY_HEADERS", "") == "true",
